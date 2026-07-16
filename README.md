@@ -2,6 +2,14 @@
 
 Modelo de Machine Learning No Supervisado (K-Means) para segmentar alojamientos tipo Airbnb en perfiles de mercado (lujo, económico, alta rotación, etc.), a partir de 4 variables: `price`, `reviews_per_month`, `calculated_host_listings_count`, `availability_365`.
 
+## Repositorios relacionados
+
+- [Infraestructura y guia completa de ejecucion](https://github.com/quiquex222333/airbnb_group_infrastruture)
+- [Servicios e inferencia desplegable](https://github.com/quiquex222333/airbnb_group_back)
+- [Frontend](https://github.com/quiquex222333/airbnb_group_front)
+
+Este repositorio es la fuente de entrenamiento. El artefacto `models/kmeans_artifact.json` se versiona para produccion en `services/ml-service/src/kmeans_artifact.json` dentro del repositorio de servicios y se expone mediante `POST /v1/ml/predict`.
+
 Este repositorio cubre únicamente el modelo (ver `specs/01-kmeans-clustering-model.md`). El pipeline de extracción DynamoDB→S3 y la integración con el frontend son objeto de otros repos/specs.
 
 ## Estructura
