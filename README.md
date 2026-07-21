@@ -63,18 +63,19 @@ predict_fn([{"listing_id": "abc123", "price": 120.0, "reviews_per_month": 2.3,
              "calculated_host_listings_count": 5, "availability_365": 200}], model)
 ```
 
-## Sobre SageMaker (paso futuro, no ejecutado)
+## Despliegue en AWS SageMaker (ejecutado)
 
-Este proyecto **no ejecuta ningún recurso de AWS**. El código en `src/` está escrito para ser compatible con SageMaker Script Mode (entrenamiento) y con el contrato de inferencia de SageMaker (Batch Transform), de modo que desplegarlo a AWS en el futuro sea directo — pero esa ejecución queda fuera de esta iteración porque:
+> **Actualización:** el equipo consiguió créditos de AWS, por lo que este módulo **sí se desplegó en AWS**. La sección original de este README (que descartaba el despliegue por falta de presupuesto) quedó obsoleta y se reemplaza por lo siguiente.
 
-- El free tier de SageMaker dura solo 2 meses; después es pay-as-you-go.
-- El equipo no cuenta actualmente con una cuenta AWS de pago.
+El modelo entrenado (`src/train.py`, `src/inference.py`, `src/preprocessing.py`, `requirements.txt`) se subió como entry points de un `SKLearn` Estimator del SDK de SageMaker y se desplegó con `estimator.deploy(...)` como un **SageMaker Endpoint en tiempo real** (no Batch Transform, a diferencia del esquema batch mensual planteado originalmente en el Perfil de Proyecto).
 
-Cuando haya presupuesto, el despliegue implicaría:
+La integración con el resto del sistema sigue el patrón de arquitectura del "Airbnb Clone":
 
-1. Subir `src/train.py`, `src/inference.py`, `src/preprocessing.py` y `requirements.txt` como entry points de un `SKLearn` Estimator del SDK de SageMaker.
-2. Lanzar un training job apuntando al dataset en S3 (resultado del pipeline ETL, fuera de este spec).
-3. Ejecutar un job de **Batch Transform** (no un endpoint en tiempo real) contra un export mensual de `ListingsTable`, coherente con el esquema de batch processing mensual definido en el perfil del proyecto.
+1. El **Frontend (React/TypeScript)** no llama directo al endpoint de SageMaker; llama a **Amazon API Gateway**.
+2. API Gateway enruta la petición a un **servicio dedicado** (agregado al repo de servicios del backend), que a su vez invoca el SageMaker Endpoint y devuelve la predicción de cluster.
+3. La infraestructura de ese servicio (API Gateway + integración con el endpoint) está definida como código en el repositorio de **infrastructure** y se despliega mediante **AWS CDK**.
+
+Con esto, el módulo de clustering queda expuesto end-to-end: `Front → API Gateway → Servicio → SageMaker Endpoint`, cerrando el ciclo de vida completo planteado en el Perfil de Proyecto (experimentación → despliegue → consumo desde el Admin Dashboard).
 
 ## Dataset
 
