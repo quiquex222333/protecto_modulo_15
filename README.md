@@ -71,18 +71,28 @@ predict_fn([{"listing_id": "abc123", "price": 120.0, "reviews_per_month": 2.3,
              "calculated_host_listings_count": 5, "availability_365": 200}], model)
 ```
 
-## Sobre SageMaker (paso futuro, no ejecutado)
+## Despliegue academico en SageMaker
 
-Este proyecto **no ejecuta ningún recurso de AWS**. El código en `src/` está escrito para ser compatible con SageMaker Script Mode (entrenamiento) y con el contrato de inferencia de SageMaker (Batch Transform), de modo que desplegarlo a AWS en el futuro sea directo — pero esa ejecución queda fuera de esta iteración porque:
+La inferencia se despliega como un endpoint Serverless. El entrenamiento continua siendo local para mantener el proyecto simple y evitar SageMaker Pipelines y Model Registry.
 
-- El free tier de SageMaker dura solo 2 meses; después es pay-as-you-go.
-- El equipo no cuenta actualmente con una cuenta AWS de pago.
+Genera el artefacto que consume el stack CDK:
 
-Cuando haya presupuesto, el despliegue implicaría:
+```bash
+venv/bin/python -m unittest discover -s tests -v
+./scripts/package_model.sh
+```
 
-1. Subir `src/train.py`, `src/inference.py`, `src/preprocessing.py` y `requirements.txt` como entry points de un `SKLearn` Estimator del SDK de SageMaker.
-2. Lanzar un training job apuntando al dataset en S3 (resultado del pipeline ETL, fuera de este spec).
-3. Ejecutar un job de **Batch Transform** (no un endpoint en tiempo real) contra un export mensual de `ListingsTable`, coherente con el esquema de batch processing mensual definido en el perfil del proyecto.
+El resultado `models/model.tar.gz` contiene el JSON portable y `code/inference.py`. El repositorio de infraestructura lo publica automaticamente como un asset de CDK, crea el modelo y el endpoint Serverless, y autoriza a la Lambda de ML para invocarlo.
+
+La respuesta de SageMaker conserva `cluster`, `profile`, `distance`, `modelVersion` y `trainedAt`, por lo que no es necesario modificar el frontend.
+
+Para desplegar desde otra ubicacion, se puede indicar el artefacto explicitamente:
+
+```bash
+ML_MODEL_ARCHIVE=/ruta/model.tar.gz npm run cdk -- deploy
+```
+
+SageMaker genera costos mientras procesa solicitudes. Al terminar las pruebas academicas se recomienda ejecutar `cdk destroy`.
 
 ## Dataset
 
