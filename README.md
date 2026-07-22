@@ -2,6 +2,14 @@
 
 Modelo de Machine Learning No Supervisado (K-Means) para segmentar alojamientos tipo Airbnb en perfiles de mercado (lujo, económico, alta rotación, etc.), a partir de 4 variables: `price`, `reviews_per_month`, `calculated_host_listings_count`, `availability_365`.
 
+## Repositorios relacionados
+
+- [Infraestructura y guia completa de ejecucion](https://github.com/quiquex222333/airbnb_group_infrastruture)
+- [Servicios e inferencia desplegable](https://github.com/quiquex222333/airbnb_group_back)
+- [Frontend](https://github.com/quiquex222333/airbnb_group_front)
+
+Este repositorio es la fuente de entrenamiento. El artefacto `models/kmeans_artifact.json` se versiona para produccion en `services/ml-service/src/kmeans_artifact.json` dentro del repositorio de servicios y se expone mediante `POST /v1/ml/predict`.
+
 Este repositorio cubre únicamente el modelo (ver `specs/01-kmeans-clustering-model.md`). El pipeline de extracción DynamoDB→S3 y la integración con el frontend son objeto de otros repos/specs.
 
 ## Estructura
@@ -63,19 +71,28 @@ predict_fn([{"listing_id": "abc123", "price": 120.0, "reviews_per_month": 2.3,
              "calculated_host_listings_count": 5, "availability_365": 200}], model)
 ```
 
-## Despliegue en AWS SageMaker (ejecutado)
+## Despliegue academico en SageMaker
 
-> **Actualización:** el equipo consiguió créditos de AWS, por lo que este módulo **sí se desplegó en AWS**. La sección original de este README (que descartaba el despliegue por falta de presupuesto) quedó obsoleta y se reemplaza por lo siguiente.
+La inferencia se despliega como un endpoint Serverless. El entrenamiento continua siendo local para mantener el proyecto simple y evitar SageMaker Pipelines y Model Registry.
 
-El modelo entrenado (`src/train.py`, `src/inference.py`, `src/preprocessing.py`, `requirements.txt`) se subió como entry points de un `SKLearn` Estimator del SDK de SageMaker y se desplegó con `estimator.deploy(...)` como un **SageMaker Endpoint en tiempo real** (no Batch Transform, a diferencia del esquema batch mensual planteado originalmente en el Perfil de Proyecto).
+Genera el artefacto que consume el stack CDK:
 
-La integración con el resto del sistema sigue el patrón de arquitectura del "Airbnb Clone":
+```bash
+venv/bin/python -m unittest discover -s tests -v
+./scripts/package_model.sh
+```
 
-1. El **Frontend (React/TypeScript)** no llama directo al endpoint de SageMaker; llama a **Amazon API Gateway**.
-2. API Gateway enruta la petición a un **servicio dedicado** (agregado al repo de servicios del backend), que a su vez invoca el SageMaker Endpoint y devuelve la predicción de cluster.
-3. La infraestructura de ese servicio (API Gateway + integración con el endpoint) está definida como código en el repositorio de **infrastructure** y se despliega mediante **AWS CDK**.
+El resultado `models/model.tar.gz` contiene el JSON portable y `code/inference.py`. El repositorio de infraestructura lo publica automaticamente como un asset de CDK, crea el modelo y el endpoint Serverless, y autoriza a la Lambda de ML para invocarlo.
 
-Con esto, el módulo de clustering queda expuesto end-to-end: `Front → API Gateway → Servicio → SageMaker Endpoint`, cerrando el ciclo de vida completo planteado en el Perfil de Proyecto (experimentación → despliegue → consumo desde el Admin Dashboard).
+La respuesta de SageMaker conserva `cluster`, `profile`, `distance`, `modelVersion` y `trainedAt`, por lo que no es necesario modificar el frontend.
+
+Para desplegar desde otra ubicacion, se puede indicar el artefacto explicitamente:
+
+```bash
+ML_MODEL_ARCHIVE=/ruta/model.tar.gz npm run cdk -- deploy
+```
+
+SageMaker genera costos mientras procesa solicitudes. Al terminar las pruebas academicas se recomienda ejecutar `cdk destroy`.
 
 ## Dataset
 
